@@ -1,61 +1,52 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { signIn } from "./actions";
+import LoginForm from "@/app/login/login-form";
+import { getCurrentUser } from "@/lib/auth";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
-type LoginPageProps = {
-  searchParams: Promise<{ error?: string }>;
-};
+export const metadata: Metadata = { title: "Log in | Ritmo" };
 
-async function LoginError({ searchParams }: LoginPageProps) {
-  const { error } = await searchParams;
+async function LoginContent() {
+  if (!getSupabaseConfig()) {
+    return (
+      <p className="mt-6 rounded-lg bg-surface-2 px-4 py-3 text-sm text-muted">
+        Login is not set up on this server yet. The planner works without it.
+      </p>
+    );
+  }
 
-  if (error !== "1") return null;
+  // Already signed in: skip the form.
+  if (await getCurrentUser()) redirect("/account");
 
-  return (
-    <p role="alert" className="text-sm">
-      Could not sign in. Check your email and password and try again.
-    </p>
-  );
+  return <LoginForm />;
 }
 
-export default function LoginPage({ searchParams }: LoginPageProps) {
+export default function LoginPage() {
   return (
-    <main className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6">
-      <h1 className="text-2xl font-bold">Log in to Ritmo</h1>
+    <main className="mx-auto max-w-md pt-4 sm:pt-12">
+      <div className="rounded-xl border border-line bg-surface p-6 shadow-card sm:p-8">
+        <h1 className="font-display text-2xl font-bold tracking-tight">
+          Log in to Ritmo
+        </h1>
+        <p className="mt-2 text-muted">
+          Optional. Log in to keep your preferences in your account. Your tasks
+          stay on this device either way.
+        </p>
 
-      <form action={signIn} className="mt-6 space-y-4">
-        <label className="block">
-          <span>Email</span>
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            className="mt-1 w-full rounded-lg border border-line px-3 py-2"
-          />
-        </label>
-
-        <label className="block">
-          <span>Password</span>
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="mt-1 w-full rounded-lg border border-line px-3 py-2"
-          />
-        </label>
-
-        <Suspense fallback={null}>
-            <LoginError searchParams={searchParams} />
-        </Suspense>
-
-        <button
-          type="submit"
-          className="w-full rounded-lg bg-blue-700 px-4 py-2 font-medium text-white"
+        <Suspense
+          fallback={<div className="mt-6 h-56 animate-pulse rounded-lg bg-surface-2 motion-reduce:animate-none" />}
         >
-          Log in
-        </button>
-      </form>
+          <LoginContent />
+        </Suspense>
+      </div>
+
+      <p className="mt-4 text-center text-sm text-muted">
+        <Link href="/" className="font-medium text-accent-soft-ink underline underline-offset-4">
+          Continue without logging in
+        </Link>
+      </p>
     </main>
   );
 }

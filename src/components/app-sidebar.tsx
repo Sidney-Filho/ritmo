@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import NavLink from "@/components/nav-link";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 const iconProps = {
@@ -53,14 +53,8 @@ function LogoMark() {
   );
 }
 
-const navigation: { href: string; label: string; icon: ReactNode }[] = [
-  { href: "/", label: "Today", icon: <TodayIcon /> },
-  { href: "/week", label: "Week", icon: <WeekIcon /> },
-  { href: "/login", label: "Log in", icon: <MenuIcon open={false} /> },
-];
-
-export default function AppSidebar() {
-  const pathname = usePathname();
+/** `accountSlot` is rendered below the main links; it depends on the login session, so the layout passes it in already wrapped in <Suspense>. */
+export default function AppSidebar({ accountSlot }: { accountSlot: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -112,28 +106,22 @@ export default function AppSidebar() {
           aria-label="Main navigation"
           className="min-h-0 overflow-hidden md:overflow-visible"
         >
-          <ul className="flex flex-col gap-1 px-3 pt-1 pb-4 md:pb-0">
-            {navigation.map(({ href, label, icon }) => {
-              const isActive = pathname === href;
-
-              return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={() => setIsOpen(false)}
-                    className={`relative flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors duration-150 ${
-                      isActive
-                        ? "bg-accent-soft font-semibold text-accent-soft-ink before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-full before:bg-accent"
-                        : "font-medium text-muted hover:bg-surface-2 hover:text-ink"
-                    }`}
-                  >
-                    {icon}
-                    {label}
-                  </Link>
-                </li>
-              );
-            })}
+          {/* One listener closes the mobile menu after any link is chosen. */}
+          <ul
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a")) setIsOpen(false);
+            }}
+            className="flex flex-col gap-1 px-3 pt-1 pb-4 md:pb-0"
+          >
+            <li>
+              <NavLink href="/" label="Today" icon={<TodayIcon />} />
+            </li>
+            <li>
+              <NavLink href="/week" label="Week" icon={<WeekIcon />} />
+            </li>
+            <li className="empty:hidden md:mt-4 md:border-t md:border-line md:pt-4">
+              {accountSlot}
+            </li>
           </ul>
         </nav>
       </div>

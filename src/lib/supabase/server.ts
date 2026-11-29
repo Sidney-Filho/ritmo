@@ -1,23 +1,30 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getSupabaseConfig } from "@/lib/supabase/config";
 
+/** Supabase client for Server Components and Server Actions. */
 export async function createClient() {
-  const cookieStore = await cookies();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const config = getSupabaseConfig();
 
-  if (!url || !key) {
+  if (!config) {
     throw new Error("Missing Supabase environment variables.");
   }
 
-  return createServerClient(url, key, {
+  const cookieStore = await cookies();
+
+  return createServerClient(config.url, config.key, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
-        for (const { name, value, options } of cookiesToSet) {
-          cookieStore.set(name, value, options);
+        try {
+          for (const { name, value, options } of cookiesToSet) {
+            cookieStore.set(name, value, options);
+          }
+        } catch {
+          // Called from a Server Component, which cannot set cookies.
+          // Safe to ignore: proxy.ts refreshes the session on every request.
         }
       },
     },
