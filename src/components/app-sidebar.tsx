@@ -56,6 +56,7 @@ function LogoMark() {
 const navigation: { href: string; label: string; icon: ReactNode }[] = [
   { href: "/", label: "Today", icon: <TodayIcon /> },
   { href: "/week", label: "Week", icon: <WeekIcon /> },
+  { href: "/login", label: "Log in", icon: <MenuIcon open={false} /> },
 ];
 
 export default function AppSidebar() {
