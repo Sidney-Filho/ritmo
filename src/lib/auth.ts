@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,6 +15,10 @@ export type CurrentUser = {
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!getSupabaseConfig()) return null;
+
+  // Checking the session reads the clock (token expiry), which Next.js only
+  // allows at request time. This marks everything below as request-time work.
+  await connection();
 
   try {
     const supabase = await createClient();
