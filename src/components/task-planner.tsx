@@ -5,16 +5,26 @@ import TaskForm from "@/components/task-form";
 import { formatMinutes } from "@/lib/dates";
 import { priorityMeta } from "@/lib/priority";
 import type { Task, TaskInput } from "@/types/task";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createId } from "@/lib/id";
 import { readTasks, writeTasks } from "@/lib/task-storage";
+import { deleteTask, toggleTask, updateTask } from "@/lib/task-list";
 import { useToday } from "@/lib/use-today";
+
+const actionClass =
+  "h-9 cursor-pointer rounded-lg px-3 text-sm font-medium transition-colors duration-150";
 
 export default function TaskPlanner() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  // The task being edited in the form, and the one waiting for delete confirmation.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const formRef = useRef<HTMLDivElement>(null);
   const today = useToday();
   const todayTasks = tasks.filter((task) => task.date === today);
+  const editingTask = tasks.find((task) => task.id === editingId) ?? null;
 
   useEffect(() => {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Load browser storage after mounting.
@@ -38,13 +48,33 @@ export default function TaskPlanner() {
   }
 
   function handleToggleTask(taskId: string) {
-    const nextTasks = tasks.map((task) =>
-    task.id === taskId
-      ? { ...task, completed: !task.completed }
-      : task,
-    );
+    commitTasks(toggleTask(tasks, taskId));
+  }
 
-    commitTasks(nextTasks);
+  function handleSubmitTask(taskInput: TaskInput) {
+    if (editingTask) {
+      commitTasks(updateTask(tasks, editingTask.id, taskInput));
+      setEditingId(null);
+      setNotice("Task updated.");
+    } else {
+      handleAddTask(taskInput);
+      setNotice("");
+    }
+  }
+
+  function handleStartEdit(taskId: string) {
+    setEditingId(taskId);
+    setConfirmingId(null);
+    setNotice("");
+    // On small screens the form is above the list, so bring it into view.
+    formRef.current?.scrollIntoView({ block: "nearest" });
+  }
+
+  function handleDeleteTask(taskId: string) {
+    commitTasks(deleteTask(tasks, taskId));
+    setConfirmingId(null);
+    if (taskId === editingId) setEditingId(null);
+    setNotice("Task deleted.");
   }
 
   return (
@@ -62,8 +92,14 @@ export default function TaskPlanner() {
       <RhythmStrip tasks={todayTasks} />
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-        <div className="lg:sticky lg:top-10">
-          <TaskForm onAddTask={handleAddTask} />
+        <div ref={formRef} className="lg:sticky lg:top-10">
+          {/* The key remounts the form, so its fields start from the right task. */}
+          <TaskForm
+            key={editingTask?.id ?? "new"}
+            task={editingTask}
+            onSubmitTask={handleSubmitTask}
+            onCancel={() => setEditingId(null)}
+          />
         </div>
 
         <section aria-labelledby="tasks-heading">
@@ -81,6 +117,10 @@ export default function TaskPlanner() {
               </span>
             ) : null}
           </div>
+
+          <p role="status" className="mt-2 min-h-5 text-sm font-medium text-success-ink">
+            {notice}
+          </p>
 
           {todayTasks.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
@@ -145,6 +185,49 @@ export default function TaskPlanner() {
                           Done
                         </span>
                       ) : null}
+
+                      <div className="ml-auto flex items-center gap-1">
+                        {confirmingId === task.id ? (
+                          <>
+                            <span className="mr-1 text-sm font-medium">
+                              Delete this task?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTask(task.id)}
+                              className={`${actionClass} bg-danger-ink text-surface hover:opacity-90`}
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingId(null)}
+                              className={`${actionClass} border border-control hover:bg-surface-2`}
+                            >
+                              Keep
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(task.id)}
+                              aria-label={`Edit ${task.title}`}
+                              className={`${actionClass} text-muted hover:bg-surface-2 hover:text-ink`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingId(task.id)}
+                              aria-label={`Delete ${task.title}`}
+                              className={`${actionClass} text-muted hover:bg-surface-2 hover:text-danger-ink`}
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
