@@ -3,10 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { priorityMeta, priorityOrder } from "@/lib/priority";
 import { MAX_TASK_MINUTES, MIN_TASK_MINUTES } from "@/lib/task-limits";
-import type { TaskInput } from "@/types/task";
+import type { Task, TaskInput } from "@/types/task";
 
 type TaskFormProps = {
-  onAddTask: (task: TaskInput) => void;
+  onSubmitTask: (task: TaskInput) => void;
+  /** When set, the form edits this task instead of creating a new one. */
+  task?: Task | null;
+  onCancel?: () => void;
 };
 
 type Feedback = {
@@ -19,7 +22,12 @@ const inputClassName =
 
 const labelClassName = "block text-sm font-medium";
 
-export default function TaskForm({ onAddTask }: TaskFormProps) {
+export default function TaskForm({
+  onSubmitTask,
+  task = null,
+  onCancel,
+}: TaskFormProps) {
+  const isEditing = task !== null;
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -67,9 +75,13 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
       estimatedMinutes,
     };
 
-    onAddTask(taskInput);
-    form.reset();
-    setFeedback({ tone: "success", text: "Task added successfully." });
+    onSubmitTask(taskInput);
+
+    // When editing, the parent closes the editor, so there is nothing to reset.
+    if (!isEditing) {
+      form.reset();
+      setFeedback({ tone: "success", text: "Task added successfully." });
+    }
   }
 
   return (
@@ -81,7 +93,7 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
         id="task-form-heading"
         className="font-display text-lg font-semibold tracking-tight"
       >
-        New task
+        {isEditing ? "Edit task" : "New task"}
       </h2>
 
       <form onSubmit={handleSubmit} className="mt-5 grid gap-5">
@@ -94,6 +106,8 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
             name="title"
             type="text"
             placeholder="e.g. Finish the portfolio homepage"
+            defaultValue={task?.title}
+            autoFocus={isEditing}
             required
             maxLength={120}
             className={`${inputClassName} mt-2`}
@@ -115,7 +129,7 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
                       type="radio"
                       name="priority"
                       value={priority}
-                      defaultChecked={priority === "medium"}
+                      defaultChecked={priority === (task?.priority ?? "medium")}
                       className="peer sr-only"
                     />
                     <span className="flex h-11 items-center justify-center rounded-lg border border-control bg-surface text-sm font-medium transition-colors duration-150 hover:bg-surface-2 peer-checked:border-ring peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-soft-ink peer-checked:ring-1 peer-checked:ring-ring peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
@@ -136,6 +150,7 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
               id="task-date"
               name="date"
               type="date"
+              defaultValue={task?.date}
               required
               className={`${inputClassName} mt-2`}
             />
@@ -153,7 +168,7 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
                 min={MIN_TASK_MINUTES}
                 max={MAX_TASK_MINUTES}
                 step={1}
-                defaultValue={30}
+                defaultValue={task?.estimatedMinutes ?? 30}
                 required
                 className={`${inputClassName} pr-12`}
               />
@@ -168,24 +183,42 @@ export default function TaskForm({ onAddTask }: TaskFormProps) {
         </div>
 
         <div>
-          <button
-            type="submit"
-            className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
+          <div className="flex gap-3">
+            <button
+              type="submit"
+              className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-4 font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
             >
-              <path d="M10 4v12M4 10h12" />
-            </svg>
-            Add task
-          </button>
+              {isEditing ? (
+                "Save changes"
+              ) : (
+                <>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M10 4v12M4 10h12" />
+                  </svg>
+                  Add task
+                </>
+              )}
+            </button>
+
+            {isEditing ? (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="h-11 cursor-pointer rounded-lg border border-control bg-surface px-4 font-semibold transition-colors duration-150 hover:bg-surface-2"
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
 
           <p
             role="status"
